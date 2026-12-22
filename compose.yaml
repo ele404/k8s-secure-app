@@ -1,0 +1,26 @@
+# Per provare l'app in locale con Docker, prima di Kubernetes:
+#   docker compose up --build
+#   curl http://localhost:8080/healthz
+#
+# Le impostazioni di sicurezza qui rispecchiano quelle dei manifest Kubernetes.
+services:
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      APP_NAME: k8s-secure-app
+    # Filesystem in sola lettura: l'app non scrive nulla, quindi non ne ha bisogno.
+    read_only: true
+    # Nessun nuovo privilegio ottenibile (es. tramite binari setuid).
+    security_opt:
+      - no-new-privileges:true
+    # Elimina tutte le capabilities del kernel: un'app web non ne serve nessuna.
+    cap_drop:
+      - ALL
+    # Limiti di risorse, cosi' un bug non consuma tutta la macchina.
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 128M

@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: k8s-secure-app
+  namespace: k8s-secure-app
+  labels:
+    app: k8s-secure-app
+  annotations:
+    # Il digest (sha256) si conosce solo dopo la prima build: quando l'immagine e' nel
+    # registry, sostituisci il tag con image@sha256:... e togli questa eccezione.
+    checkov.io/skip1: CKV_K8S_43=digest known only after the first build, see the README
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: k8s-secure-app
+  template:
+    metadata:
+      labels:
+        app: k8s-secure-app
+    spec:
+      # L'app non usa l'API di Kubernetes: niente token del service account nel pod,
+      # cosi' chi entrasse nel container non avrebbe credenziali verso il cluster.
+      automountServiceAccountToken: false
+      # securityContext a livello di Pod.
+      securityContext:
+        runAsNonRoot: true          # rifiuta di partire come root
+        runAsUser: 10001            # lo stesso UID del Dockerfile
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault      # profilo seccomp predefinito del runtime
+      containers:
+        - name: app
+          # Sostituisci con la tua immagine e un tag preciso (mai :latest in produzione).
+          image: ghcr.io/ele404/k8s-secure-app:0.1.0
+          # Always: a ogni avvio il nodo chiede al registry l'immagine di quel tag, cosi' un
+          # tag sovrascritto non lascia in giro la versione vecchia in cache.
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+          env:
+            - name: APP_NAME
+              value: k8s-secure-app
+          # securityContext a livello di container.
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true   # l'app non scrive su disco
+            capabilities:
+              drop:
+                - ALL                       # nessuna capability del kernel
+          # Limiti e richieste di risorse.
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 128Mi
+          # Probe: Kubernetes usa queste, non l'HEALTHCHECK del Dockerfile.
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10

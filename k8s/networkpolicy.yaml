@@ -1,0 +1,52 @@
+# Senza NetworkPolicy, in Kubernetes ogni pod puo' parlare con ogni altro pod.
+# Queste due policy chiudono tutto e poi riaprono solo cio' che serve.
+
+# 1. Nega per default TUTTO il traffico in ingresso e in uscita ai pod dell'app.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: k8s-secure-app-default-deny
+  namespace: k8s-secure-app
+spec:
+  podSelector:
+    matchLabels:
+      app: k8s-secure-app
+  policyTypes:
+    - Ingress
+    - Egress
+---
+# 2. Permette solo l'ingresso sulla porta 8080 e l'uscita verso il DNS.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: k8s-secure-app-allow
+  namespace: k8s-secure-app
+spec:
+  podSelector:
+    matchLabels:
+      app: k8s-secure-app
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Ingresso HTTP sulla porta dell'app (da qualunque pod del namespace;
+    # restringi con un namespaceSelector/podSelector se vuoi solo un ingress controller).
+    - ports:
+        - protocol: TCP
+          port: 8080
+  egress:
+    # L'app ha bisogno solo del DNS, e solo verso il DNS del cluster (CoreDNS in
+    # kube-system, etichettato k8s-app: kube-dns in kubeadm, kind e minikube).
+    # Se in futuro chiamasse altri servizi, le regole di uscita andrebbero aggiunte qui.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53

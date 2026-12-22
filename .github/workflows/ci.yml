@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    # Immagini Docker ufficiali di Python: restano disponibili anche per le versioni fuori
+    # supporto, mentre setup-python non ha piu' la 3.9 per Ubuntu 26.04 (ubuntu-latest).
+    container: python:${{ matrix.python-version }}-slim
+    strategy:
+      matrix:
+        python-version: ["3.9", "3.13"]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Run tests
+        run: python -m unittest discover -v
+
+  docker-build-and-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build image
+        run: docker build -t k8s-secure-app:ci .
+      - name: Scan image with Trivy
+        # v0.35.0 pinned to the SHA published as safe after the March 2026 incident.
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1
+        with:
+          scan-type: image
+          image-ref: k8s-secure-app:ci
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+          ignore-unfixed: "true"
+
+  manifests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      # kubeconform valida i manifest contro gli schemi dell'API di Kubernetes.
+      - name: Validate Kubernetes manifests
+        run: |
+          curl -sSLo kubeconform.tar.gz https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz
+          tar xf kubeconform.tar.gz
+          ./kubeconform -strict -summary k8s/

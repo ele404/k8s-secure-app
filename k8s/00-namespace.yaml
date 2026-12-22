@@ -1,0 +1,14 @@
+# Namespace dedicato invece di "default", con i Pod Security Standards al livello
+# "restricted": il cluster stesso rifiuta un pod che gira come root, con privilegi,
+# senza seccomp o con capabilities in piu'. Il file inizia con 00- perche'
+# "kubectl apply -f k8s/" applica i file in ordine alfabetico e il namespace deve
+# esistere prima delle altre risorse.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: k8s-secure-app
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
