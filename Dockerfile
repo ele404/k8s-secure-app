@@ -9,6 +9,12 @@ FROM python:3.13-slim
 # Aggiorna i pacchetti di sistema (per le patch di sicurezza) e pulisci.
 RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 
+# L'app non installa nulla a runtime, quindi pip non serve: porta con se' copie di altre
+# librerie (urllib3, msgpack, setuptools) con le loro vulnerabilita'. Via anche ensurepip,
+# che ne tiene una copia da cui reinstallarlo.
+RUN python3 -m pip uninstall -y --root-user-action=ignore pip \
+ && rm -rf "$(python3 -c 'import ensurepip, os; print(os.path.dirname(ensurepip.__file__))')"
+
 # Crea un utente e un gruppo non-root con UID/GID fissi.
 RUN groupadd --gid 10001 app && useradd --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app
 
