@@ -4,7 +4,10 @@
 #   * nessun pacchetto di build: l'app usa solo la libreria standard, niente pip
 # Nota onesta: l'immagine slim contiene comunque /bin/sh. Per toglierla servirebbe
 # un'immagine "distroless", con il costo di un debug piu' scomodo.
-FROM python:3.13-slim
+#
+# Il digest fissa il contenuto esatto (un tag si puo' spostare). Lo aggiorna Dependabot; fra un
+# aggiornamento e l'altro le patch di sistema arrivano dall'apt-get upgrade qui sotto.
+FROM python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534
 
 # Aggiorna i pacchetti di sistema (per le patch di sicurezza) e pulisci.
 RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
